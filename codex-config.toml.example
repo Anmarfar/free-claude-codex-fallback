@@ -1,0 +1,11 @@
+# Add this block to ~/.codex/config.toml to enable codex-free.
+# The litellm_free provider points at the local gateway's OpenAI-compatible endpoint.
+
+[model_providers.litellm_free]
+name = "litellm_free"
+base_url = "http://127.0.0.1:4000/v1"
+env_key = "LITELLM_GATEWAY_KEY"
+
+[profiles.free_gateway]
+model_provider = "litellm_free"
+model = "gateway-main"

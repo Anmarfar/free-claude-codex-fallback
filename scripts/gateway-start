@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# On-demand background gateway starter. Skips start if already listening.
+# For persistent operation, use the systemd service instead.
+set -euo pipefail
+
+PORT="${LITELLM_GATEWAY_PORT:-4000}"
+HOST="${LITELLM_GATEWAY_HOST:-127.0.0.1}"
+BASE_DIR="${HOME}/.config/litellm-gateway"
+ENV_FILE="${BASE_DIR}/gateway.env"
+CONFIG_FILE="${BASE_DIR}/config.yaml"
+VENV_DIR="${HOME}/.local/opt/litellm-proxy"
+LITELLM_BIN="${VENV_DIR}/bin/litellm"
+LOG_DIR="${HOME}/.cache/litellm-gateway"
+PID_FILE="${LOG_DIR}/litellm.pid"
+LOG_FILE="${LOG_DIR}/litellm.log"
+
+mkdir -p "${LOG_DIR}"
+
+if [[ -f "${ENV_FILE}" ]]; then
+  # shellcheck disable=SC1090
+  set -a; source "${ENV_FILE}"; set +a
+fi
+
+if [[ -z "${OPENROUTER_API_KEY:-}" ]]; then
+  cat >&2 <<'EOF'
+gateway-start: OPENROUTER_API_KEY is not set.
+
+Set it in ~/.config/litellm-gateway/gateway.env:
+  OPENROUTER_API_KEY=sk-or-...
+  LITELLM_GATEWAY_KEY=sk-litellm-local-CHANGE-ME
+
+Then: chmod 600 ~/.config/litellm-gateway/gateway.env
+EOF
+  exit 1
+fi
+
+export OPENROUTER_API_KEY
+export LITELLM_GATEWAY_KEY="${LITELLM_GATEWAY_KEY:-sk-litellm-local-CHANGE-ME}"
+
+port_open() {
+  bash -lc "exec 3<>/dev/tcp/${HOST}/${PORT}" >/dev/null 2>&1
+}
+
+if port_open; then
+  exit 0
+fi
+
+if [[ ! -x "${LITELLM_BIN}" ]]; then
+  echo "gateway-start: LiteLLM not found at ${LITELLM_BIN}" >&2
+  exit 1
+fi
+
+nohup "${LITELLM_BIN}" --config "${CONFIG_FILE}" --host "${HOST}" --port "${PORT}" \
+  >"${LOG_FILE}" 2>&1 &
+echo $! > "${PID_FILE}"
+
+for _ in $(seq 1 30); do
+  if port_open; then
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "gateway-start: gateway did not become ready. See ${LOG_FILE}" >&2
+exit 1

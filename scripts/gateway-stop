@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Stop the background gateway started by gateway-start.
+# If using systemd, use: systemctl --user stop litellm-gateway.service
+set -euo pipefail
+
+PID_FILE="${HOME}/.cache/litellm-gateway/litellm.pid"
+
+if [[ ! -f "${PID_FILE}" ]]; then
+  exit 0
+fi
+
+PID="$(cat "${PID_FILE}")"
+if [[ -n "${PID}" ]] && kill -0 "${PID}" >/dev/null 2>&1; then
+  kill "${PID}"
+fi
+
+rm -f "${PID_FILE}"

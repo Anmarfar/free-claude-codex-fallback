@@ -1,0 +1,21 @@
+[Unit]
+Description=LiteLLM Free-Model Gateway (claude-free / codex-free)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/gateway-run
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+TimeoutStartSec=60
+SuccessExitStatus=0 143
+KillMode=control-group
+Environment=HOME=%h
+Environment=TMPDIR=/tmp
+Environment=PATH=%h/.local/bin:%h/.local/opt/litellm-proxy/bin:/usr/bin:/bin
+Environment=LITELLM_GATEWAY_PORT=4000
+Environment=LITELLM_GATEWAY_HOST=127.0.0.1
+
+[Install]
+WantedBy=default.target

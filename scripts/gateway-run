@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Foreground runner for the LiteLLM gateway — intended for systemd.
+# For on-demand background use, see gateway-start instead.
+set -euo pipefail
+
+BASE_DIR="${HOME}/.config/litellm-gateway"
+ENV_FILE="${BASE_DIR}/gateway.env"
+CONFIG_FILE="${BASE_DIR}/config.yaml"
+VENV_DIR="${HOME}/.local/opt/litellm-proxy"
+LITELLM_BIN="${VENV_DIR}/bin/litellm"
+PORT="${LITELLM_GATEWAY_PORT:-4000}"
+HOST="${LITELLM_GATEWAY_HOST:-127.0.0.1}"
+
+if [[ -f "${ENV_FILE}" ]]; then
+  # shellcheck disable=SC1090
+  set -a; source "${ENV_FILE}"; set +a
+fi
+
+if [[ -z "${OPENROUTER_API_KEY:-}" ]]; then
+  cat >&2 <<'EOF'
+gateway-run: OPENROUTER_API_KEY is not set.
+
+Set it in ~/.config/litellm-gateway/gateway.env:
+  OPENROUTER_API_KEY=sk-or-...
+  LITELLM_GATEWAY_KEY=sk-litellm-local-CHANGE-ME
+
+Then: chmod 600 ~/.config/litellm-gateway/gateway.env
+EOF
+  exit 1
+fi
+
+export OPENROUTER_API_KEY
+export LITELLM_GATEWAY_KEY="${LITELLM_GATEWAY_KEY:-sk-litellm-local-CHANGE-ME}"
+
+exec "${LITELLM_BIN}" --config "${CONFIG_FILE}" --host "${HOST}" --port "${PORT}"

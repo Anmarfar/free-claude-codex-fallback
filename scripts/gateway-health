@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Quick health check: service status, reachability, and available model names.
+set -euo pipefail
+
+PORT="${LITELLM_GATEWAY_PORT:-4000}"
+HOST="${LITELLM_GATEWAY_HOST:-127.0.0.1}"
+GATEWAY_KEY="${LITELLM_GATEWAY_KEY:-sk-litellm-local-CHANGE-ME}"
+BASE_URL="http://${HOST}:${PORT}"
+
+echo "=== LiteLLM Gateway Health ==="
+
+if systemctl --user is-active litellm-gateway.service >/dev/null 2>&1; then
+  echo "service:  active (systemd)"
+else
+  echo "service:  NOT running via systemd"
+fi
+
+MODELS_JSON=$(curl -fsS \
+  -H "Authorization: Bearer ${GATEWAY_KEY}" \
+  "${BASE_URL}/v1/models" 2>/dev/null) || {
+  echo "gateway:  UNREACHABLE at ${BASE_URL}"
+  exit 1
+}
+
+echo "gateway:  reachable at ${BASE_URL}"
+echo "models:"
+echo "${MODELS_JSON}" | python3 -c "
+import sys, json
+data = json.load(sys.stdin)
+for m in data.get('data', []):
+    print('  -', m['id'])
+"

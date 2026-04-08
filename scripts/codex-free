@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Launch OpenAI Codex CLI routed through the local LiteLLM free-model gateway.
+# Requires the litellm_free provider configured in ~/.codex/config.toml.
+# See codex-config.toml.example for the required config snippet.
+set -euo pipefail
+
+GATEWAY_START="${HOME}/.local/bin/gateway-start"
+
+if [[ ! -x "${GATEWAY_START}" ]]; then
+  echo "codex-free: gateway-start not found at ${GATEWAY_START}" >&2
+  echo "Install scripts to ~/.local/bin/ per the README." >&2
+  exit 1
+fi
+
+if ! "${GATEWAY_START}"; then
+  exit 1
+fi
+
+export LITELLM_GATEWAY_KEY="${LITELLM_GATEWAY_KEY:-sk-litellm-local-CHANGE-ME}"
+
+exec codex -c model_provider=\"litellm_free\" -m gateway-main "$@"

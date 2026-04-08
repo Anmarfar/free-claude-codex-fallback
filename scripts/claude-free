@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Launch Claude Code routed through the local LiteLLM free-model gateway.
+# Run /logout inside a normal Claude Code session before using this.
+set -euo pipefail
+
+REAL_CLAUDE="${HOME}/.local/bin/claude"
+GATEWAY_START="${HOME}/.local/bin/gateway-start"
+
+if [[ ! -x "${REAL_CLAUDE}" ]]; then
+  echo "claude-free: Claude CLI not found at ${REAL_CLAUDE}" >&2
+  exit 1
+fi
+
+if [[ ! -x "${GATEWAY_START}" ]]; then
+  echo "claude-free: gateway-start not found at ${GATEWAY_START}" >&2
+  echo "Install scripts to ~/.local/bin/ per the README." >&2
+  exit 1
+fi
+
+if ! "${GATEWAY_START}"; then
+  exit 1
+fi
+
+export LITELLM_GATEWAY_KEY="${LITELLM_GATEWAY_KEY:-sk-litellm-local-CHANGE-ME}"
+export ANTHROPIC_BASE_URL="http://127.0.0.1:4000"
+export ANTHROPIC_AUTH_TOKEN="${LITELLM_GATEWAY_KEY}"
+unset ANTHROPIC_API_KEY
+
+export ANTHROPIC_DEFAULT_OPUS_MODEL="${ANTHROPIC_DEFAULT_OPUS_MODEL:-gateway-opus}"
+export ANTHROPIC_DEFAULT_SONNET_MODEL="${ANTHROPIC_DEFAULT_SONNET_MODEL:-gateway-main}"
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="${ANTHROPIC_DEFAULT_HAIKU_MODEL:-gateway-haiku}"
+export CLAUDE_CODE_SUBAGENT_MODEL="${CLAUDE_CODE_SUBAGENT_MODEL:-gateway-main}"
+
+if [[ " $* " != *" --model "* ]]; then
+  exec "${REAL_CLAUDE}" --model gateway-main "$@"
+fi
+
+exec "${REAL_CLAUDE}" "$@"
