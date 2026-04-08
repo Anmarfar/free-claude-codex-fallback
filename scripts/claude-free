@@ -5,6 +5,7 @@ set -euo pipefail
 
 REAL_CLAUDE="${HOME}/.local/bin/claude"
 GATEWAY_START="${HOME}/.local/bin/gateway-start"
+GATEWAY_ENV="${HOME}/.config/litellm-gateway/gateway.env"
 
 if [[ ! -x "${REAL_CLAUDE}" ]]; then
   echo "claude-free: Claude CLI not found at ${REAL_CLAUDE}" >&2
@@ -15,6 +16,13 @@ if [[ ! -x "${GATEWAY_START}" ]]; then
   echo "claude-free: gateway-start not found at ${GATEWAY_START}" >&2
   echo "Install scripts to ~/.local/bin/ per the README." >&2
   exit 1
+fi
+
+# Load gateway key from the shared env file so the client token matches
+# what the proxy was started with.
+if [[ -f "${GATEWAY_ENV}" ]]; then
+  # shellcheck disable=SC1090
+  set -a; source "${GATEWAY_ENV}"; set +a
 fi
 
 if ! "${GATEWAY_START}"; then

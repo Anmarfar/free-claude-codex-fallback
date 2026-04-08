@@ -4,15 +4,24 @@ set -euo pipefail
 
 PORT="${LITELLM_GATEWAY_PORT:-4000}"
 HOST="${LITELLM_GATEWAY_HOST:-127.0.0.1}"
-GATEWAY_KEY="${LITELLM_GATEWAY_KEY:-sk-litellm-local-CHANGE-ME}"
+GATEWAY_ENV="${HOME}/.config/litellm-gateway/gateway.env"
 BASE_URL="http://${HOST}:${PORT}"
+
+# Load gateway key from the shared env file.
+if [[ -f "${GATEWAY_ENV}" ]]; then
+  # shellcheck disable=SC1090
+  set -a; source "${GATEWAY_ENV}"; set +a
+fi
+
+GATEWAY_KEY="${LITELLM_GATEWAY_KEY:-sk-litellm-local-CHANGE-ME}"
 
 echo "=== LiteLLM Gateway Health ==="
 
-if systemctl --user is-active litellm-gateway.service >/dev/null 2>&1; then
+# systemd check — informational only, non-fatal (systemd may not be in use)
+if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active litellm-gateway.service >/dev/null 2>&1; then
   echo "service:  active (systemd)"
 else
-  echo "service:  NOT running via systemd"
+  echo "service:  not managed by systemd (may be running via gateway-start)"
 fi
 
 MODELS_JSON=$(curl -fsS \

@@ -1,22 +1,62 @@
-# From Token Limits to Free Claude & Codex — Auto Fallback Gateway (Cloud + Local LLMs)
+# From Running Out of Tokens to Free Claude & Codex — Auto Fallback Gateway to Free Cloud + Local LLMs
 
 Run out of tokens shouldn't stop your workflow.
 
-This project turns Claude Code and Codex into resilient, continuous systems by introducing a local fallback gateway that automatically routes requests through free cloud models and, if needed, local LLMs.
-
-Instead of failing when limits are reached, your session continues seamlessly:
+This project introduces a local fallback gateway that automatically routes requests after you reach your token limits on Claude or Codex, through free cloud models and, if needed, local LLMs.
 
 ```
-free models → fallback models → local models
+Claude / Codex → free fallback cloud models → local models
 ```
 
-The system works without modifying Claude Code or Codex, requires minimal setup, and keeps full control on your machine. It is designed to be simple, portable, and deployable on any environment with Claude Code or Codex installed.
-
-Inspired by existing approaches and extended into a practical, production-ready setup, this project demonstrates how to remove single-model dependency and keep development uninterrupted.
+The system works without modifying Claude Code or Codex, requires minimal setup, and keeps full control on your machine.
 
 **The grid stays alive.**
 
 ---
+
+## Inspiration
+
+This project was built on the shoulders of a great guide.
+
+[@luongnv89](https://medium.com/@luongnv89) wrote an excellent walkthrough —
+[Run Claude Code on Local/Cloud Models in 5 Minutes](https://medium.com/@luongnv89/run-claude-code-on-local-cloud-models-in-5-minutes-ollama-openrouter-llama-cpp-6dfeaee03cda) —
+that showed how simple this could be.
+
+We took that idea and extended it into a persistent, multi-agent fallback system
+with automatic routing, systemd persistence, and Codex support.
+
+Credit where it's due.
+
+---
+
+## For the Operator
+
+You hit the token wall. Claude stops. Codex stops. Work stops.
+
+This fixes that.
+
+Install once. After that, when you hit the token wall in Claude Code or Codex,
+open another terminal and run `claude-free` or `codex-free`. Continue your
+work there. You do not need to log out of the normal CLI just to start the
+free path.
+
+The gateway handles the rest: it lines up free cloud models first and then
+local Ollama models if needed, based on the fallback order you configured.
+You can keep the default chain or change it to match your own preference.
+
+Commands you'll actually use:
+
+- `claude` — normal, as always
+- `claude-free` — open another terminal and continue after you hit the wall
+- `codex-free` — open another terminal and continue after you hit the wall
+- `gateway-health` — if something feels off
+
+A similar approach has been running successfully in production on OpenClaw.
+It works.
+
+---
+
+## How it works
 
 ```
 claude-free / codex-free
@@ -28,7 +68,30 @@ claude-free / codex-free
   Local Ollama models     (your installed models, as final fallback)
 ```
 
-Both CLIs share the same backend routing policy. The gateway exposes both the Anthropic Messages API surface (for Claude Code) and the OpenAI Chat Completions API surface (for Codex), so one proxy serves both.
+Both CLIs share the same backend routing policy. The gateway exposes both the Anthropic Messages API (for Claude Code) and the OpenAI Chat Completions API (for Codex), so one proxy serves both.
+
+By default, `claude-free` passes `--model gateway-main` directly to Claude Code, bypassing shorthand resolution entirely. The config also includes explicit entries for the current Claude model IDs (`claude-sonnet-4-6`, `claude-opus-4-6`, `claude-haiku-4-5-20251001`). These cover two cases: when you pass `--model sonnet` (or similar) explicitly on the command line, and when Claude Code spawns subagents using its own default model resolution. Both paths get the full fallback chain.
+
+---
+
+## Fallback chain
+
+> OpenRouter models listed were free as of April 2026 — verify current
+> availability at [openrouter.ai/models](https://openrouter.ai/models?q=:free).
+> You can change the cloud and local fallback order to match your own
+> preference. For local Ollama fallbacks, prefer models from Ollama's `tools`
+> category because coding-agent workflows depend on tool support:
+> https://ollama.com/search?c=tools&page=1
+
+| Priority | Model | Source |
+|----------|-------|--------|
+| 1 | openai/gpt-oss-120b:free | OpenRouter |
+| 2 | nvidia/nemotron-3-super-120b-a12b:free | OpenRouter |
+| 3 | qwen/qwen3-coder:free | OpenRouter |
+| 4 | openrouter/free | OpenRouter (any available free model) |
+| 5–N | Your local Ollama models | Local |
+
+If a model returns an error or is unavailable, LiteLLM automatically tries the next one. No manual intervention needed. The exact sequence is yours to customize.
 
 ---
 
@@ -39,11 +102,17 @@ Both CLIs share the same backend routing policy. The gateway exposes both the An
 - An [OpenRouter](https://openrouter.ai/keys) API key (free tier is sufficient)
 - Claude Code CLI (`claude`) — for `claude-free`
 - OpenAI Codex CLI (`codex`) — for `codex-free`
-- [Ollama](https://ollama.com/) with at least one model pulled — optional, but recommended as the last-resort fallback
+- [Ollama](https://ollama.com/) with at least one model pulled — optional, but recommended as last-resort fallback
 
 ---
 
-## Installation
+## 🤖 Installation (for Claude Code / Codex agents)
+
+You can paste this section directly into Claude Code or Codex and ask it to execute step by step.
+
+Follow these steps exactly. Do not modify paths or introduce system-specific values.
+
+---
 
 ### 1. Install LiteLLM
 
@@ -79,12 +148,12 @@ LITELLM_GATEWAY_KEY=sk-litellm-local-CHANGE-ME
 ### 4. Install scripts
 
 ```bash
-cp scripts/gateway-run   ~/.local/bin/gateway-run
-cp scripts/gateway-start ~/.local/bin/gateway-start
-cp scripts/gateway-stop  ~/.local/bin/gateway-stop
+cp scripts/gateway-run    ~/.local/bin/gateway-run
+cp scripts/gateway-start  ~/.local/bin/gateway-start
+cp scripts/gateway-stop   ~/.local/bin/gateway-stop
 cp scripts/gateway-health ~/.local/bin/gateway-health
-cp scripts/claude-free   ~/.local/bin/claude-free
-cp scripts/codex-free    ~/.local/bin/codex-free
+cp scripts/claude-free    ~/.local/bin/claude-free
+cp scripts/codex-free     ~/.local/bin/codex-free
 chmod 755 ~/.local/bin/gateway-{run,start,stop,health} ~/.local/bin/claude-free ~/.local/bin/codex-free
 ```
 
@@ -103,6 +172,35 @@ The gateway will now start automatically on login.
 ### 6. Configure Codex (for codex-free)
 
 Add the provider block from `codex-config.toml.example` to `~/.codex/config.toml`.
+
+---
+
+## 🧩 Post-install validation
+
+After installation, verify:
+
+```bash
+gateway-health
+```
+
+Expected output:
+
+- service: active
+- gateway reachable
+- models listed
+
+Then test:
+
+```bash
+claude-free -p "Reply with exactly: ok"
+codex-free exec -C /tmp --ephemeral -o /tmp/test.txt "Reply with exactly: ok"
+```
+
+Both should return:
+
+```
+ok
+```
 
 ---
 
@@ -129,49 +227,45 @@ journalctl --user -u litellm-gateway.service -f
 
 ---
 
-## Fallback chain
+## 🔧 Maintenance (for operator or LLM)
 
-| Priority | Model | Source |
-|----------|-------|--------|
-| 1 | qwen/qwen3.6-plus:free | OpenRouter |
-| 2 | openai/gpt-oss-120b:free | OpenRouter |
-| 3 | qwen/qwen3-coder:free | OpenRouter |
-| 4 | nvidia/nemotron-3-super-120b-a12b:free | OpenRouter |
-| 5 | openrouter/free | OpenRouter (any available free model) |
-| 6–N | Your local Ollama models | Local |
-
-If a model returns an error or is unavailable, LiteLLM automatically tries the next one. No manual intervention needed.
-
----
-
-## Key rotation
-
-To update your OpenRouter key:
+### Update OpenRouter key
 
 ```bash
-nano ~/.config/litellm-gateway/gateway.env   # update OPENROUTER_API_KEY
+nano ~/.config/litellm-gateway/gateway.env
 systemctl --user restart litellm-gateway.service
+```
+
+### Update models
+
+Edit `~/.config/litellm-gateway/config.yaml`, then:
+
+```bash
+systemctl --user restart litellm-gateway.service
+```
+
+### Check system
+
+```bash
 gateway-health
 ```
 
 ---
 
-## How it works
+## Disclaimer
 
-Claude Code and Codex both support pointing at a custom API endpoint via environment variables or provider config. This gateway sits at `localhost:4000` and:
+Files in this repo are clean. No secrets, no local paths, no metadata,
+no nasties. Safe to clone, safe to inspect, safe to deploy.
 
-- Presents the **Anthropic Messages API** at `/v1/messages` (for Claude Code)
-- Presents the **OpenAI Chat Completions API** at `/v1/chat/completions` (for Codex)
-- Routes all requests through the fallback chain defined in `config.yaml`
-- Handles retries and model switching transparently
+Beyond that — this is shared knowledge, not a service.
 
-Claude Code also resolves shorthand model names (`sonnet`, `opus`, `haiku`) to specific model IDs before calling the API. The config includes entries for the current Claude model IDs (`claude-sonnet-4-6`, etc.) so these resolved names are handled correctly and also get the full fallback chain.
+Whatever happens after you deploy this — good, bad, unexpected,
+spectacular — that's on you. Models misbehave. Free tiers disappear.
+Things break in interesting ways. No guarantees are made here about
+any of it.
 
----
+Use at your own risk.
 
-## Caveats
+Knowledge shared freely. Responsibility stays with the user.
 
-- Free model availability on OpenRouter changes frequently. If a model stops responding, update its ID in `config.yaml` and restart the service.
-- The `openrouter/free` catchall (priority 5) picks any available free model on OpenRouter and is useful as a safety net but non-deterministic.
-- Local Ollama fallbacks require Ollama to be running (`ollama serve`). The gateway will skip them gracefully if Ollama is not available, as long as at least one earlier model succeeds.
-- No adaptive or latency-aware routing — fallback order is static. This is intentional for simplicity and predictability.
+**The grid is alive.**

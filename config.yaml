@@ -1,32 +1,39 @@
 # LiteLLM proxy config — free-model fallback gateway for claude-free / codex-free.
 #
-# Fallback order (gateway-main):
-#   qwen3.6-plus:free → gpt-oss-120b:free → qwen3-coder:free → nemotron:free
-#   → openrouter/free → local Ollama chain
+# BEFORE FIRST USE: verify model IDs are still available on OpenRouter.
+# Free model availability changes frequently. Check current IDs at:
+#   https://openrouter.ai/models?q=:free
+# Update any stale IDs below, then restart the service.
 #
-# Edit model IDs and local Ollama model names to match your setup.
-# Verify current free model availability at: https://openrouter.ai/models?q=:free
+# Model IDs verified working: April 2026
+#   openai/gpt-oss-120b:free        ✓
+#   nvidia/nemotron-3-super-120b-a12b:free  ✓
+#   qwen/qwen3-coder:free           ✓ (may be rate-limited under load)
+#   openrouter/free                 ✓ (catchall, non-deterministic)
+#
+# Fallback order (gateway-main):
+#   gpt-oss-120b:free → nemotron:free → qwen3-coder:free → openrouter/free → local Ollama chain
+#
+# You can customize this chain to your own preference.
+# Edit local Ollama model names under gateway-local-* to match your `ollama list` output.
+# For coding-agent fallbacks, prefer Ollama models listed under:
+#   https://ollama.com/search?c=tools&page=1
 
 model_list:
-  # --- Primary free cloud models ---
+  # --- Primary free cloud models (verified April 2026) ---
   - model_name: gateway-main
     litellm_params:
-      model: openrouter/qwen/qwen3.6-plus:free
-      api_key: os.environ/OPENROUTER_API_KEY
-
-  - model_name: gateway-gptoss-free
-    litellm_params:
       model: openrouter/openai/gpt-oss-120b:free
-      api_key: os.environ/OPENROUTER_API_KEY
-
-  - model_name: gateway-qwen-coder-free
-    litellm_params:
-      model: openrouter/qwen/qwen3-coder:free
       api_key: os.environ/OPENROUTER_API_KEY
 
   - model_name: gateway-nemotron-free
     litellm_params:
       model: openrouter/nvidia/nemotron-3-super-120b-a12b:free
+      api_key: os.environ/OPENROUTER_API_KEY
+
+  - model_name: gateway-qwen-coder-free
+    litellm_params:
+      model: openrouter/qwen/qwen3-coder:free
       api_key: os.environ/OPENROUTER_API_KEY
 
   - model_name: gateway-openrouter-free
@@ -58,7 +65,7 @@ model_list:
 
   - model_name: gateway-haiku
     litellm_params:
-      model: openrouter/qwen/qwen3.6-plus:free
+      model: openrouter/nvidia/nemotron-3-super-120b-a12b:free
       api_key: os.environ/OPENROUTER_API_KEY
 
   # --- Claude model name aliases ---
@@ -67,7 +74,7 @@ model_list:
   # through the same chain as the gateway-* routes.
   - model_name: claude-sonnet-4-6
     litellm_params:
-      model: openrouter/qwen/qwen3.6-plus:free
+      model: openrouter/openai/gpt-oss-120b:free
       api_key: os.environ/OPENROUTER_API_KEY
 
   - model_name: claude-opus-4-6
@@ -77,7 +84,7 @@ model_list:
 
   - model_name: claude-haiku-4-5-20251001
     litellm_params:
-      model: openrouter/qwen/qwen3.6-plus:free
+      model: openrouter/nvidia/nemotron-3-super-120b-a12b:free
       api_key: os.environ/OPENROUTER_API_KEY
 
 general_settings:
@@ -96,9 +103,8 @@ router_settings:
   fallbacks:
     - {
         "gateway-main": [
-          "gateway-gptoss-free",
-          "gateway-qwen-coder-free",
           "gateway-nemotron-free",
+          "gateway-qwen-coder-free",
           "gateway-openrouter-free",
           "gateway-local-1",
           "gateway-local-2",
@@ -108,8 +114,8 @@ router_settings:
     - {
         "gateway-opus": [
           "gateway-main",
-          "gateway-qwen-coder-free",
           "gateway-nemotron-free",
+          "gateway-qwen-coder-free",
           "gateway-openrouter-free",
           "gateway-local-1",
           "gateway-local-2",
@@ -119,9 +125,8 @@ router_settings:
     - {
         "gateway-haiku": [
           "gateway-main",
-          "gateway-gptoss-free",
-          "gateway-qwen-coder-free",
           "gateway-nemotron-free",
+          "gateway-qwen-coder-free",
           "gateway-openrouter-free",
           "gateway-local-1",
           "gateway-local-2",
@@ -130,9 +135,8 @@ router_settings:
       }
     - {
         "claude-sonnet-4-6": [
-          "gateway-gptoss-free",
-          "gateway-qwen-coder-free",
           "gateway-nemotron-free",
+          "gateway-qwen-coder-free",
           "gateway-openrouter-free",
           "gateway-local-1",
           "gateway-local-2",
@@ -142,8 +146,8 @@ router_settings:
     - {
         "claude-opus-4-6": [
           "gateway-main",
-          "gateway-qwen-coder-free",
           "gateway-nemotron-free",
+          "gateway-qwen-coder-free",
           "gateway-openrouter-free",
           "gateway-local-1",
           "gateway-local-2",
@@ -153,9 +157,8 @@ router_settings:
     - {
         "claude-haiku-4-5-20251001": [
           "gateway-main",
-          "gateway-gptoss-free",
-          "gateway-qwen-coder-free",
           "gateway-nemotron-free",
+          "gateway-qwen-coder-free",
           "gateway-openrouter-free",
           "gateway-local-1",
           "gateway-local-2",
